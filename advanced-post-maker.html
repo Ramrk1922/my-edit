@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Advanced Post Maker</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil&family=Noto+Serif+Tamil&family=Hind+Madurai&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+
+<style>
+body{
+  margin:0;
+  display:flex;
+  height:100vh;
+  font-family:'Noto Sans Tamil', sans-serif;
+  background:linear-gradient(135deg,#ff9a9e,#fad0c4);
+}
+
+.sidebar{
+  width:320px;
+  overflow:auto;
+  padding:15px;
+  background:rgba(255,255,255,0.15);
+  backdrop-filter:blur(10px);
+}
+
+.main{
+  flex:1;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+
+canvas{
+  border-radius:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.3);
+}
+
+input,select,button{
+  width:100%;
+  margin:6px 0;
+  padding:8px;
+  border-radius:8px;
+  border:none;
+}
+
+button{
+  background:#ff6a00;
+  color:white;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+
+<h3>🖼 Image</h3>
+<input type="file" id="bgUpload">
+<select id="ratio" onchange="setRatio()">
+<option value="1">1:1</option>
+<option value="0.8">4:5</option>
+<option value="1.77">16:9</option>
+<option value="0.56">9:16</option>
+</select>
+
+<h4>🎨 Gradient</h4>
+<input type="color" id="gradColor">
+<input type="range" id="gradOpacity" min="0" max="1" step="0.1" value="0.5">
+<button onclick="applyGradient()">Apply Gradient</button>
+
+<h4>🎛 Adjust</h4>
+<input type="range" id="brightness" min="0" max="2" step="0.1" value="1" onchange="applyFilter()">
+<input type="range" id="contrast" min="0" max="2" step="0.1" value="1" onchange="applyFilter()">
+<input type="range" id="blur" min="0" max="5" step="0.1" value="0" onchange="applyFilter()">
+
+<h3>✏️ Text</h3>
+<input id="textInput" placeholder="தமிழ் / English">
+<select id="font">
+<option value="Noto Sans Tamil">Tamil Sans</option>
+<option value="Noto Serif Tamil">Tamil Serif</option>
+<option value="Hind Madurai">Hind Madurai</option>
+<option value="Arial">English</option>
+</select>
+<input type="color" id="color">
+<input type="range" id="size" min="10" max="80" value="30">
+<button onclick="addText()">Add Text</button>
+
+<h3>📍 Info</h3>
+<button onclick="addInfo('📍 Location')">Location</button>
+<button onclick="addInfo('📅 Date')">Date</button>
+<button onclick="addInfo('ℹ️ Info')">Info</button>
+
+<h3>🏷 Logo</h3>
+<input type="file" id="logoUpload">
+
+<h3>📢 Footer</h3>
+<input type="file" id="footerUpload">
+
+<h3>⚙️ Tools</h3>
+<button onclick="undo()">Undo</button>
+<button onclick="clearCanvas()">Reset</button>
+
+<h3>⬇️ Export</h3>
+<button onclick="download()">Download</button>
+
+</div>
+
+<div class="main">
+<canvas id="canvas" width="500" height="500"></canvas>
+</div>
+
+<script>
+
+const canvas = new fabric.Canvas('canvas');
+let history = [];
+
+function saveState(){
+  history.push(JSON.stringify(canvas));
+}
+
+function undo(){
+  if(history.length>0){
+    canvas.loadFromJSON(history.pop(),()=>canvas.renderAll());
+  }
+}
+
+function clearCanvas(){
+  canvas.clear();
+}
+
+function setRatio(){
+  let r = document.getElementById("ratio").value;
+  canvas.setWidth(500);
+  canvas.setHeight(500/r);
+}
+
+document.getElementById("bgUpload").onchange=e=>{
+  saveState();
+  let reader=new FileReader();
+  reader.onload=f=>{
+    fabric.Image.fromURL(f.target.result,img=>{
+      img.scaleToWidth(canvas.width);
+      canvas.setBackgroundImage(img,canvas.renderAll.bind(canvas));
+    });
+  };
+  reader.readAsDataURL(e.target.files[0]);
+};
+
+function applyGradient(){
+  let color=document.getElementById("gradColor").value;
+  let opacity=document.getElementById("gradOpacity").value;
+
+  let rect=new fabric.Rect({
+    width:canvas.width,
+    height:canvas.height,
+    fill:color,
+    opacity:opacity,
+    selectable:false
+  });
+
+  canvas.add(rect);
+}
+
+function applyFilter(){
+  let obj=canvas.backgroundImage;
+  if(!obj) return;
+
+  obj.filters=[
+    new fabric.Image.filters.Brightness({brightness:document.getElementById("brightness").value-1}),
+    new fabric.Image.filters.Contrast({contrast:document.getElementById("contrast").value-1}),
+    new fabric.Image.filters.Blur({blur:document.getElementById("blur").value})
+  ];
+
+  obj.applyFilters();
+  canvas.renderAll();
+}
+
+function addText(){
+  saveState();
+
+  let text=document.getElementById("textInput").value || "தமிழ் செய்தி";
+  let font=document.getElementById("font").value;
+  let color=document.getElementById("color").value;
+  let size=document.getElementById("size").value;
+
+  let t=new fabric.Textbox(text,{
+    left:50, top:50,
+    fill:color,
+    fontFamily:font,
+    fontSize:size
+  });
+
+  canvas.add(t);
+}
+
+function addInfo(txt){
+  saveState();
+  let t=new fabric.Textbox(txt,{
+    left:50,
+    top:150,
+    fill:"#fff",
+    fontSize:20,
+    backgroundColor:"rgba(0,0,0,0.5)"
+  });
+  canvas.add(t);
+}
+
+document.getElementById("logoUpload").onchange=e=>{
+  saveState();
+  let reader=new FileReader();
+  reader.onload=f=>{
+    fabric.Image.fromURL(f.target.result,img=>{
+      img.scaleToWidth(80);
+      img.set({left:10,top:10});
+      canvas.add(img);
+    });
+  };
+  reader.readAsDataURL(e.target.files[0]);
+};
+
+document.getElementById("footerUpload").onchange=e=>{
+  saveState();
+  let reader=new FileReader();
+  reader.onload=f=>{
+    fabric.Image.fromURL(f.target.result,img=>{
+      img.scaleToWidth(canvas.width);
+      img.set({top:canvas.height-80});
+      canvas.add(img);
+    });
+  };
+  reader.readAsDataURL(e.target.files[0]);
+};
+
+function download(){
+  let link=document.createElement('a');
+  link.href=canvas.toDataURL({format:'png',quality:1});
+  link.download="post.png";
+  link.click();
+}
+
+document.fonts.ready.then(()=>{
+  canvas.renderAll();
+});
+
+</script>
+
+</body>
+</html>
